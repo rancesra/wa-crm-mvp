@@ -1,0 +1,8 @@
+{
+  "name": "@wa-crm/extension",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo 'Carga la extension desde apps/extension en chrome://extensions'"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "wa-crm-mvp",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@wa-crm/web",
+    "dev:api": "npm run start:dev --workspace=@wa-crm/api",
+    "dev:extension": "npm run dev --workspace=@wa-crm/extension",
+    "db:up": "docker compose up -d postgres redis",
+    "db:down": "docker compose down",
+    "db:push": "npm run prisma:push --workspace=@wa-crm/api",
+    "db:generate": "npm run prisma:generate --workspace=@wa-crm/api",
+    "db:seed": "npm run prisma:seed --workspace=@wa-crm/api"
+  }
+}

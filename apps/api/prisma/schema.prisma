@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BusinessMode {
+  SALES
+  APPOINTMENTS
+  MIXED
+}
+
+enum VerticalCode {
+  SALES
+  BARBERSHOP
+  CLINIC_BASIC
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MANAGER
+  AGENT
+  RECEPTIONIST
+  PROFESSIONAL
+}
+
+enum OpportunityStage {
+  NEW
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELED
+}
+
+enum AppointmentStatus {
+  TENTATIVE
+  CONFIRMED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Workspace {
+  id            String            @id @default(cuid())
+  name          String
+  businessMode  BusinessMode
+  verticalCode  VerticalCode
+  features      Json?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  profile       WorkspaceProfile?
+  memberships   WorkspaceUser[]
+  contacts      Contact[]
+  notes         ContactNote[]
+  opportunities Opportunity[]
+  tasks         Task[]
+  services      Service[]
+  resources     Resource[]
+  appointments  Appointment[]
+  reminders     Reminder[]
+}
+
+model WorkspaceProfile {
+  id               String       @id @default(cuid())
+  workspaceId      String       @unique
+  teamSize         Int?
+  needsPipeline    Boolean      @default(true)
+  needsCalendar    Boolean      @default(false)
+  questionnaire    Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  workspace        Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                    String         @id @default(cuid())
+  email                 String         @unique
+  fullName              String
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  memberships           WorkspaceUser[]
+  ownedContacts         Contact[]      @relation("ContactOwner")
+  assignedOpportunities Opportunity[]  @relation("OpportunityOwner")
+  assignedTasks         Task[]         @relation("TaskOwner")
+  createdNotes          ContactNote[]  @relation("NoteAuthor")
+  createdAppointments   Appointment[]  @relation("AppointmentCreator")
+}
+
+model WorkspaceUser {
+  id          String      @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        UserRole
+  createdAt   DateTime    @default(now())
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model Contact {
+  id                String         @id @default(cuid())
+  workspaceId       String
+  fullName          String
+  phone             String
+  email             String?
+  source            String?
+  lifecycleStage    String?
+  ownerId           String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  workspace         Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner             User?          @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  notes             ContactNote[]
+  opportunities     Opportunity[]
+  appointments      Appointment[]
+  tasks             Task[]
+
+  @@unique([workspaceId, phone])
+  @@index([workspaceId, fullName])
+}
+
+model ContactNote {
+  id          String      @id @default(cuid())
+  workspaceId String
+  contactId   String
+  body        String
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation("NoteAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model Opportunity {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  contactId         String
+  assignedUserId    String?
+  title             String
+  amount            Float?
+  stage             OpportunityStage  @default(NEW)
+  expectedCloseDate DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact           Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedUser      User?             @relation("OpportunityOwner", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  tasks             Task[]
+
+  @@index([workspaceId, stage])
+}
+
+model Task {
+  id             String      @id @default(cuid())
+  workspaceId    String
+  title          String
+  description    String?
+  status         TaskStatus  @default(OPEN)
+  dueAt          DateTime?
+  assignedUserId String?
+  contactId      String?
+  opportunityId  String?
+  appointmentId  String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  workspace      Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignedUser   User?       @relation("TaskOwner", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  contact        Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  opportunity    Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status, dueAt])
+}
+
+model Service {
+  id            String        @id @default(cuid())
+  workspaceId   String
+  name          String
+  durationMin   Int
+  price         Float?
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  resources     ResourceService[]
+  appointments  Appointment[]
+}
+
+model Resource {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  name          String
+  specialty     String?
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  services      ResourceService[]
+  appointments  Appointment[]
+}
+
+model ResourceService {
+  id          String      @id @default(cuid())
+  workspaceId String
+  resourceId  String
+  serviceId   String
+  createdAt   DateTime    @default(now())
+  resource    Resource    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  service     Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, serviceId])
+}
+
+model Appointment {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  contactId        String
+  serviceId        String
+  resourceId       String
+  status           AppointmentStatus  @default(TENTATIVE)
+  startAt          DateTime
+  endAt            DateTime
+  createdByUserId  String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact          Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  service          Service            @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  resource         Resource           @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  createdByUser    User?              @relation("AppointmentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reminders        Reminder[]
+  tasks            Task[]
+
+  @@index([workspaceId, startAt])
+}
+
+model Reminder {
+  id            String          @id @default(cuid())
+  workspaceId   String
+  appointmentId String
+  channel       String          @default("WHATSAPP")
+  body          String?
+  scheduledAt   DateTime
+  sentAt        DateTime?
+  status        ReminderStatus  @default(PENDING)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  workspace     Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  appointment   Appointment     @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status, scheduledAt])
+}

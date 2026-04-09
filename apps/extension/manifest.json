@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "WA CRM Overlay MVP",
+  "version": "0.1.0",
+  "description": "Overlay MVP para WhatsApp Web.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://web.whatsapp.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["content-script.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
